@@ -1,7 +1,10 @@
 # Checks the formula on an Apple Silicon runner: Homebrew's style and audit, an install built from
 # source (stable, from the release tag; and HEAD, from qnx-mac's main), and the formula's test.
 # macos-26 is the arm64 runner Homebrew's own tap template (brew tap-new, Homebrew 7.0.20) uses; the
-# actions are pinned to the commits that template pins.
+# actions are pinned to the commits that template pins. Homebrew loads a third-party tap's formulae
+# only once the tap is trusted: setup-homebrew at that commit taps this repository as
+# aacruzgon/qnx-mac and trusts it (its main.sh runs brew trust for a <owner>/homebrew-<name>
+# repository outside homebrew/), so no step here does.
 name: tests
 
 on:
@@ -41,9 +44,6 @@ jobs:
           key: ${{ runner.os }}-rubygems-${{ steps.set-up-homebrew.outputs.gems-hash }}
           restore-keys: ${{ runner.os }}-rubygems-
 
-      # Homebrew loads a third-party tap's formulae only once the tap is trusted.
-      - run: brew trust --tap aacruzgon/qnx-mac
-
       - run: brew style aacruzgon/qnx-mac
 
       # --new: the checks for a formula new to a tap. Online, so it fails until the release tag that
@@ -69,8 +69,6 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - run: brew trust --tap aacruzgon/qnx-mac
-
       - name: Install
         env:
           FLAG: ${{ matrix.flag }}
@@ -79,5 +77,13 @@ jobs:
       - run: brew test --verbose aacruzgon/qnx-mac/qnx-mac
 
       # What brew uninstall leaves: qnx-mac uninstall lists it. On a runner there is nothing to list
-      # but the installation's own, so this only checks that the command runs.
-      - run: qnx-mac uninstall --dry-run --json
+      # but the installation's own, so this only checks that the command runs and prints its JSON.
+      # The runner has no container runtime, so the tools image and the SDP's volume can't be
+      # checked: they are listed as unknown, which exits 1 (0 where a runtime runs).
+      - name: qnx-mac uninstall --dry-run --json
+        run: |
+          status=0
+          qnx-mac uninstall --dry-run --json >uninstall.json || status=$?
+          cat uninstall.json
+          [[ $status == 0 || $status == 1 ]]
+          ruby -rjson -e 'exit(JSON.parse(File.read("uninstall.json"))["dry_run"] == true ? 0 : 1)'

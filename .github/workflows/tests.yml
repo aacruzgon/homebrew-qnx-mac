@@ -1,0 +1,83 @@
+# Checks the formula on an Apple Silicon runner: Homebrew's style and audit, an install built from
+# source (stable, from the release tag; and HEAD, from qnx-mac's main), and the formula's test.
+# macos-26 is the arm64 runner Homebrew's own tap template (brew tap-new, Homebrew 7.0.20) uses; the
+# actions are pinned to the commits that template pins.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: 1
+  HOMEBREW_NO_ENV_HINTS: 1
+  HOMEBREW_NO_INSTALL_CLEANUP: 1
+
+jobs:
+  style:
+    name: style and audit
+    runs-on: macos-26
+    permissions:
+      contents: read
+    steps:
+      - name: Set up Homebrew
+        id: set-up-homebrew
+        uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022 # 2026.11.30.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Cache Homebrew Bundler RubyGems
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.set-up-homebrew.outputs.gems-path }}
+          key: ${{ runner.os }}-rubygems-${{ steps.set-up-homebrew.outputs.gems-hash }}
+          restore-keys: ${{ runner.os }}-rubygems-
+
+      # Homebrew loads a third-party tap's formulae only once the tap is trusted.
+      - run: brew trust --tap aacruzgon/qnx-mac
+
+      - run: brew style aacruzgon/qnx-mac
+
+      # --new: the checks for a formula new to a tap. Online, so it fails until the release tag that
+      # the url names exists and sha256 is its archive's.
+      - run: brew audit --strict --new --formula aacruzgon/qnx-mac/qnx-mac
+
+  install:
+    name: install (${{ matrix.name }})
+    runs-on: macos-26
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: stable
+            flag: --build-from-source
+          - name: head
+            flag: --HEAD
+    steps:
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@b4c226ae32acab42c7c2c0745ad224a1e9958022 # 2026.11.30.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - run: brew trust --tap aacruzgon/qnx-mac
+
+      - name: Install
+        env:
+          FLAG: ${{ matrix.flag }}
+        run: brew install --verbose "$FLAG" aacruzgon/qnx-mac/qnx-mac
+
+      - run: brew test --verbose aacruzgon/qnx-mac/qnx-mac
+
+      # What brew uninstall leaves: qnx-mac uninstall lists it. On a runner there is nothing to list
+      # but the installation's own, so this only checks that the command runs.
+      - run: qnx-mac uninstall --dry-run --json

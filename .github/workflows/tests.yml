@@ -79,7 +79,7 @@ jobs:
       # What brew uninstall leaves: qnx-mac uninstall lists it. On a runner there is nothing to list
       # but the installation's own, so this only checks that the command runs and prints its JSON.
       # The runner has no container runtime, so the tools image and the SDP's volume can't be
-      # checked: they are listed as unknown, which exits 1 (0 where a runtime runs).
+      # checked; the exit status is 0 or 1 depending on what is left for a person to do.
       - name: qnx-mac uninstall --dry-run --json
         run: |
           status=0

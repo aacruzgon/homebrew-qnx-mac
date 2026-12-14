@@ -3,8 +3,8 @@
 class QnxMac < Formula
   desc "Build QNX 8.0 programs natively on Apple Silicon Macs and run them in QEMU"
   homepage "https://github.com/aacruzgon/qnx-mac"
-  url "https://github.com/aacruzgon/qnx-mac/archive/refs/tags/v0.1.0.tar.gz"
-  sha256 "202a992b72d81cfdf234cd1832e34f7ab30288a6b930b5c151031e0e8aba6b35"
+  url "https://github.com/aacruzgon/qnx-mac/archive/refs/tags/v0.1.1.tar.gz"
+  sha256 "9b5ce1c568663f88f55a1b95b97cacb4e48f813da94405ad51d059c215f08c16"
   license "Apache-2.0"
   head "https://github.com/aacruzgon/qnx-mac.git", branch: "main"
 
